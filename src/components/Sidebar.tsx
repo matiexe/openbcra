@@ -41,8 +41,8 @@ export default function Sidebar() {
           <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mb-4 shadow-xl shadow-slate-200/50 group-hover:scale-105 transition-transform duration-300 overflow-hidden border border-slate-100">
              <img src="/icon.png" alt="Logo OPEN BCRA" className="w-12 h-12 object-contain" />
           </div>
-          <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-blue-600">OPEN</h2>
-          <h1 className="text-2xl font-display font-black text-slate-900 tracking-tighter">BCRA</h1>
+          <span className="text-[10px] font-black uppercase tracking-[0.3em] text-blue-600">OPEN</span>
+          <span className="text-2xl font-display font-black text-slate-900 tracking-tighter">BCRA</span>
         </Link>
       </div>
 
@@ -96,7 +96,11 @@ export default function Sidebar() {
           <span className="font-display font-black text-lg text-slate-900 tracking-tighter">OPEN BCRA</span>
         </Link>
         <button 
+          type="button"
           onClick={() => setIsOpen(!isOpen)}
+          aria-label={isOpen ? 'Cerrar menú de navegación' : 'Abrir menú de navegación'}
+          aria-expanded={isOpen}
+          aria-controls="mobile-sidebar"
           className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
         >
           {isOpen ? <X size={24} /> : <Menu size={24} />}
@@ -120,6 +124,7 @@ export default function Sidebar() {
               className="lg:hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[70]"
             />
             <motion.div 
+              id="mobile-sidebar"
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
@@ -127,7 +132,12 @@ export default function Sidebar() {
               className="lg:hidden fixed top-0 left-0 bottom-0 w-[80%] max-w-xs bg-white z-[80] shadow-2xl flex flex-col"
             >
               <div className="flex justify-end p-4 border-b border-slate-50">
-                <button onClick={() => setIsOpen(false)} className="p-2 text-slate-400 hover:text-slate-900">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  aria-label="Cerrar menú de navegación"
+                  className="p-2 text-slate-400 hover:text-slate-900"
+                >
                   <X size={24} />
                 </button>
               </div>
