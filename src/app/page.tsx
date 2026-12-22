@@ -1,13 +1,70 @@
-import { getPlazosFijos, getEntidades } from '@/services/bcraApi';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { getPlazosFijos } from '@/services/bcraApi';
+import { PlazoFijo } from '@/types/bcra';
 import { Landmark, ShieldCheck, Activity, TrendingUp } from 'lucide-react';
 import SearchBar from '@/components/SearchBar';
-import PlazosFijosClient from '@/components/PlazosFijosClient';
+import PlazosFijosClient, { PlazosFijosByCategory, PlazoFijoSummary, PFTipo } from '@/components/PlazosFijosClient';
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: '/',
+  },
+};
+
+function buildPlazosFijosSummary(plazosFijos: PlazoFijo[]): PlazosFijosByCategory {
+  const categories: PFTipo[] = ['PESOS', 'UVA', 'OTROS'];
+  const result = {} as PlazosFijosByCategory;
+
+  for (const category of categories) {
+    const bankMap = new Map<number, PlazoFijoSummary>();
+
+    for (const pf of plazosFijos) {
+      if ((pf.montoMinimoInvertir ?? 0) > 1000000) continue;
+
+      const desc = (pf.nombreCompleto || pf.nombreCorto || '').toUpperCase();
+      const denom = (pf.denominacion || '').toUpperCase();
+
+      const matches =
+        category === 'PESOS'
+          ? !desc.includes('UVA') && !denom.includes('DOLAR') && !denom.includes('USD')
+          : category === 'UVA'
+            ? desc.includes('UVA')
+            : denom.includes('DOLAR') || denom.includes('USD');
+
+      if (!matches) continue;
+
+      const tea = pf.tasaEfectivaAnualMinima ?? 0;
+      const current = bankMap.get(pf.codigoEntidad);
+      if (!current || tea > current.tasaEfectivaAnualMinima) {
+        bankMap.set(pf.codigoEntidad, {
+          codigoEntidad: pf.codigoEntidad,
+          descripcionEntidad: pf.descripcionEntidad,
+          nombreCorto: pf.nombreCorto,
+          tasaEfectivaAnualMinima: tea,
+        });
+      }
+    }
+
+    result[category] = Array.from(bankMap.values())
+      .sort((a, b) => b.tasaEfectivaAnualMinima - a.tasaEfectivaAnualMinima)
+      .slice(0, 16);
+  }
+
+  return result;
+}
 
 export default async function Home() {
-  const [plazosFijos, entidades] = await Promise.all([
-    getPlazosFijos(),
-    getEntidades()
-  ]);
+  const plazosFijos: PlazoFijo[] = await getPlazosFijos();
+
+  const entidadesMap = new Map<number, string>();
+  for (const pf of plazosFijos) {
+    if (!entidadesMap.has(pf.codigoEntidad)) {
+      entidadesMap.set(pf.codigoEntidad, pf.descripcionEntidad);
+    }
+  }
+  const entidades = Array.from(entidadesMap.entries()).map(([codigo, nombre]) => ({ codigo, nombre }));
+  const plazosFijosByCategory = buildPlazosFijosSummary(plazosFijos);
 
   return (
     <div className="space-y-12 animate-fadeIn">
@@ -15,8 +72,8 @@ export default async function Home() {
         <h1 className="text-4xl md:text-5xl font-display font-black tracking-tight text-slate-900 leading-tight">
           Régimen de Transparencia
         </h1>
-        <p className="text-lg text-slate-500 font-medium max-w-2xl leading-relaxed">
-          Portal OPEN BCRA: Acceda al informe consolidado de productos y tasas reportadas por las entidades financieras.
+        <p className="text-lg text-slate-500 font-medium max-w-3xl leading-relaxed">
+          Portal OPEN BCRA: accedé al informe consolidado de productos financieros, comisiones y tasas de interés reportadas oficialmente por las entidades reguladas por el Banco Central de la República Argentina.
         </p>
         
         <div className="pt-4 w-full">
@@ -57,7 +114,32 @@ export default async function Home() {
            </h2>
         </div>
 
-        <PlazosFijosClient initialData={plazosFijos} />
+        <PlazosFijosClient initialData={plazosFijosByCategory} />
+      </section>
+
+      <section className="bg-white border border-slate-200 rounded-ux p-8 space-y-4 shadow-sm">
+        <h2 className="text-xl font-display font-bold text-slate-900">
+          Herramientas de Datos Abiertos del Sistema Financiero
+        </h2>
+        <p className="text-sm text-slate-600 leading-relaxed">
+          OPEN BCRA reúne información pública provista por las APIs oficiales del Banco Central para facilitar la comparación transparente de bancos y entidades financieras en Argentina. Además del ranking de plazos fijos en pesos, UVA y dólares, podés utilizar el{' '}
+          <Link href="/comparar" className="text-blue-600 font-semibold hover:underline">
+            comparador de tasas y comisiones
+          </Link>{' '}
+          para contrastar préstamos, tarjetas de crédito, cajas de ahorro y paquetes de productos entre entidades, verificar tu situación en la{' '}
+          <Link href="/consulta" className="text-blue-600 font-semibold hover:underline">
+            Central de Deudores y cheques rechazados
+          </Link>
+          , y consultar{' '}
+          <Link href="/cambiarias" className="text-blue-600 font-semibold hover:underline">
+            estadísticas cambiarias
+          </Link>{' '}
+          y{' '}
+          <Link href="/monetarias" className="text-blue-600 font-semibold hover:underline">
+            variables monetarias
+          </Link>{' '}
+          actualizadas.
+        </p>
       </section>
     </div>
   );

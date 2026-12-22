@@ -1,54 +1,30 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Landmark, DollarSign, Zap } from 'lucide-react';
 import { getBankLogo } from '@/data/logos';
-import { PlazoFijo } from '@/types/bcra';
 import ApiStatusAlert from './ApiStatusAlert';
 
-interface PlazosFijosClientProps {
-  initialData: PlazoFijo[];
+export type PFTipo = 'PESOS' | 'UVA' | 'OTROS';
+
+export interface PlazoFijoSummary {
+  codigoEntidad: number;
+  descripcionEntidad: string;
+  nombreCorto?: string;
+  tasaEfectivaAnualMinima: number;
 }
 
-type PFTipo = 'PESOS' | 'UVA' | 'OTROS';
+export type PlazosFijosByCategory = Record<PFTipo, PlazoFijoSummary[]>;
+
+interface PlazosFijosClientProps {
+  initialData: PlazosFijosByCategory;
+}
 
 export default function PlazosFijosClient({ initialData }: PlazosFijosClientProps) {
   const [filter, setFilter] = useState<PFTipo>('PESOS');
 
-  const filteredData = useMemo(() => {
-    // 1. Filtrado inicial por tipo y moneda
-    const baseFiltered = initialData.filter(pf => {
-      const desc = (pf.nombreCompleto || pf.nombreCorto || '').toUpperCase();
-      const denom = (pf.denominacion || '').toUpperCase();
-      
-      if (filter === 'PESOS') {
-        return !desc.includes('UVA') && !denom.includes('DOLAR') && !denom.includes('USD');
-      }
-      if (filter === 'UVA') {
-        return desc.includes('UVA');
-      }
-      if (filter === 'OTROS') {
-        return denom.includes('DOLAR') || denom.includes('USD');
-      }
-      return true;
-    }).filter(pf => (pf.montoMinimoInvertir ?? 0) <= 1000000);
-
-    // 2. Deduplicación por Banco (Manteniendo la mejor TEA)
-    const bankMap = new Map<number, PlazoFijo>();
-    
-    baseFiltered.forEach(pf => {
-      const current = bankMap.get(pf.codigoEntidad);
-      if (!current || (pf.tasaEfectivaAnualMinima ?? 0) > (current.tasaEfectivaAnualMinima ?? 0)) {
-        bankMap.set(pf.codigoEntidad, pf);
-      }
-    });
-
-    // 3. Convertir a array, ordenar por TEA descendente y limitar resultados
-    return Array.from(bankMap.values())
-      .sort((a, b) => (b.tasaEfectivaAnualMinima ?? 0) - (a.tasaEfectivaAnualMinima ?? 0))
-      .slice(0, 16);
-  }, [initialData, filter]);
+  const filteredData = initialData[filter] ?? [];
 
   const FilterBtn = ({ tipo, label, icon: Icon }: { tipo: PFTipo, label: string, icon: any }) => (
     <button
